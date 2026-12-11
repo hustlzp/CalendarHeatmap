@@ -21,6 +21,12 @@ open class CalendarHeatmapCell: UICollectionViewCell {
             setNeedsDisplay()
         }
     }
+
+    open var borderColor: UIColor = .clear {
+        didSet {
+            setNeedsDisplay()
+        }
+    }
     
     open override var isSelected: Bool {
         didSet {
@@ -31,12 +37,27 @@ open class CalendarHeatmapCell: UICollectionViewCell {
     open override func draw(_ rect: CGRect) {
         let cornerRadius = config.itemCornerRadius
         let maxCornerRadius = min(bounds.width, bounds.height) * 0.5
-        let path = UIBezierPath(roundedRect: rect, cornerRadius: min(cornerRadius, maxCornerRadius))
+        let finalCornerRadius = min(cornerRadius, maxCornerRadius)
+        let path = UIBezierPath(roundedRect: rect, cornerRadius: finalCornerRadius)
         itemColor.setFill()
         path.fill()
-        guard isSelected, config.allowItemSelection else { return }
-        config.selectedItemBorderColor.setStroke()
-        path.lineWidth = config.selectedItemBorderLineWidth
-        path.stroke()
+
+        if isSelected, config.allowItemSelection {
+            config.selectedItemBorderColor.setStroke()
+        } else {
+            borderColor.setStroke()
+        }
+        // https://stackoverflow.com/a/50017818/1954737
+        var transform = CGAffineTransform(
+            translationX: config.itemBorderLineWidth / 2.0,
+            y: config.itemBorderLineWidth / 2.0)
+        transform = transform.scaledBy(
+            x: (config.itemSide - config.itemBorderLineWidth) / config.itemSide,
+            y: (config.itemSide - config.itemBorderLineWidth) / config.itemSide)
+        if let cgPath = path.cgPath.copy(using: &transform) {
+            let reducedPath = UIBezierPath(cgPath: cgPath)
+            reducedPath.lineWidth = config.itemBorderLineWidth
+            reducedPath.stroke()
+        }
     }
 }

@@ -8,10 +8,19 @@
 
 import UIKit
 
-@objc public protocol CalendarHeatmapDelegate {
+public protocol CalendarHeatmapDelegate: AnyObject {
     func colorFor(dateComponents: DateComponents) -> UIColor
-    @objc optional func didSelectedAt(dateComponents: DateComponents)
-    @objc optional func finishLoadCalendar()
+    func borderColorFor(dateComponents: DateComponents) -> UIColor
+    func didSelectedAt(dateComponents: DateComponents)
+    func finishLoadCalendar()
+}
+
+public extension CalendarHeatmapDelegate {
+    func borderColorFor(dateComponents: DateComponents) -> UIColor {
+        return .clear
+    }
+    func didSelectedAt(dateComponents: DateComponents) {}
+    func finishLoadCalendar() {}
 }
 
 open class CalendarHeatmap: UIView {
@@ -34,7 +43,7 @@ open class CalendarHeatmap: UIView {
         let flow = UICollectionViewFlowLayout()
         flow.scrollDirection = .horizontal
         flow.itemSize = CGSize(width: config.itemSide, height: config.itemSide)
-        flow.sectionInset = UIEdgeInsets(top: config.monthHeight, left: 0, bottom: 0, right: config.lineSpacing)
+        flow.sectionInset = UIEdgeInsets(top: config.monthHeight, left: 0, bottom: 0, right: 0)
         flow.minimumLineSpacing = config.lineSpacing
         flow.minimumInteritemSpacing = config.interitemSpacing
         return flow
@@ -96,7 +105,7 @@ open class CalendarHeatmap: UIView {
             DispatchQueue.main.async { [weak self] in
                 // then reload
                 self?.collectionView.reloadData()
-                self?.delegate?.finishLoadCalendar?()
+                self?.delegate?.finishLoadCalendar()
             }
         }
     }
@@ -160,17 +169,21 @@ extension CalendarHeatmap: UICollectionViewDelegate, UICollectionViewDataSource 
     open func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
         let cell = collectionView.dequeueReusableCell(withReuseIdentifier: cellId, for: indexPath) as! CalendarHeatmapCell
         cell.config = config
-        if let date = calendarData?.itemAt(indexPath: indexPath),
-            let itemColor = delegate?.colorFor(dateComponents: Calendar.current.dateComponents([.year, .month, .day], from: date)) {
-            cell.itemColor = itemColor
-        } else {
-            cell.itemColor = .clear
+        if let date = calendarData?.itemAt(indexPath: indexPath) {
+            let dateComponents = Calendar.current.dateComponents([.year, .month, .day], from: date)
+
+            let itemColor = delegate?.colorFor(dateComponents: dateComponents)
+            cell.itemColor = itemColor ?? .clear
+
+            let borderColor = delegate?.borderColorFor(dateComponents: dateComponents)
+            cell.borderColor = borderColor ?? .clear
         }
+
         return cell
     }
     
     public func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         guard let date = calendarData?.itemAt(indexPath: indexPath) else { return }
-        delegate?.didSelectedAt?(dateComponents: Calendar.current.dateComponents([.year, .month, .day], from: date))
+        delegate?.didSelectedAt(dateComponents: Calendar.current.dateComponents([.year, .month, .day], from: date))
     }
 }
